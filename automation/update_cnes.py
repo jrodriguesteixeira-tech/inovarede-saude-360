@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import signal
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,9 +15,29 @@ MUNICIPIO_IBGE = "313820"
 MUNICIPIO_NOME = "Lavras"
 UF = "MG"
 OUTPUT = Path.cwd() / "data" / "cnes-lavras.json"
+TENTATIVA_TIMEOUT_S = 120  # limite por download, para o job não travar
 
 
-def month_candidates(limit: int = 18):
+class TempoExcedido(Exception):
+    pass
+
+
+def _alarme(signum, frame):
+    raise TempoExcedido(f"download excedeu {TENTATIVA_TIMEOUT_S}s")
+
+
+def com_limite(func, *args, **kwargs):
+    """Executa func com limite de tempo (Linux/macOS, thread principal)."""
+    anterior = signal.signal(signal.SIGALRM, _alarme)
+    signal.alarm(TENTATIVA_TIMEOUT_S)
+    try:
+        return func(*args, **kwargs)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, anterior)
+
+
+def month_candidates(limit: int = 6):
     now = datetime.now(timezone.utc)
     year, month = now.year, now.month - 1
     if month == 0:
@@ -46,7 +67,8 @@ def load_latest():
     errors = []
     for year, month in month_candidates():
         try:
-            frame = pysus.ftp.cnes(
+            frame = com_limite(
+                pysus.ftp.cnes,
                 state=UF,
                 year=year,
                 month=month,
