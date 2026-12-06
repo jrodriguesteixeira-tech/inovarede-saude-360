@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Inov@Rede Saúde 360",
+  "short_name": "Inov@Rede",
+  "description": "Mentoria integrada para governança humanizada, qualidade de gestão e excelência assistencial no SUS.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4fbff",
+  "theme_color": "#063f57",
+  "categories": ["health", "education", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

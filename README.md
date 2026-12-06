@@ -31,3 +31,9 @@ Projeto coordenado pelo docente **Vitor Luis Tenório Mati**, Universidade Feder
 ## Publicação
 
 Site gratuito hospedado no GitHub Pages: <https://jrodriguesteixeira-tech.github.io/inovarede-saude-360/>
+
+
+## Aplicativo PWA
+A branch `feature/pwa-app` introduz a primeira camada de Progressive Web App: manifesto, ícone, convite de instalação e Service Worker para o shell estático. A navegação principal pode abrir offline depois do primeiro carregamento; indicadores JSON e endpoints de autenticação/API não são armazenados em cache.
+
+O modelo de acesso escolhido é **isolado por município**. A autenticação e as políticas de isolamento no Supabase serão implementadas em etapa própria, com RLS por município antes de disponibilizar qualquer dado privado. Consulte [docs/pwa-architecture.md](docs/pwa-architecture.md).
