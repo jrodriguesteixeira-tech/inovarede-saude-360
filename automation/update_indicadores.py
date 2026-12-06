@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import signal
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,6 +17,32 @@ MUNICIPIO = "Lavras"
 CODIGO_6 = "313820"
 CODIGO_7 = "3138203"
 OUTPUT = Path.cwd() / "data" / "indicadores-lavras.json"
+TENTATIVA_TIMEOUT_S = 180  # limite por download
+ORCAMENTO_S = 1500  # tempo total máximo (25 min) para as consultas ao DATASUS
+INICIO = time.monotonic()
+
+
+class TempoExcedido(Exception):
+    pass
+
+
+def _alarme(signum, frame):
+    raise TempoExcedido(f"download excedeu {TENTATIVA_TIMEOUT_S}s")
+
+
+def com_limite(func, *args, **kwargs):
+    """Executa func com limite de tempo (Linux/macOS, thread principal)."""
+    anterior = signal.signal(signal.SIGALRM, _alarme)
+    signal.alarm(TENTATIVA_TIMEOUT_S)
+    try:
+        return func(*args, **kwargs)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, anterior)
+
+
+def orcamento_esgotado():
+    return time.monotonic() - INICIO > ORCAMENTO_S
 
 
 def as_frame(value):
@@ -48,7 +76,7 @@ def city_rows(frame, candidates):
     return frame.loc[codes == CODIGO_6].copy()
 
 
-def months(limit=18):
+def months(limit=6):
     now = datetime.now(timezone.utc)
     year, month = now.year, now.month - 1
     if month == 0:
@@ -60,7 +88,7 @@ def months(limit=18):
             year, month = year - 1, 12
 
 
-def years(limit=5):
+def years(limit=3):
     current = datetime.now(timezone.utc).year - 1
     for offset in range(limit):
         yield current - offset
@@ -69,9 +97,13 @@ def years(limit=5):
 def monthly_indicator(fetcher, group, city_columns, value_column=None):
     errors = []
     for year, month in months():
+        if orcamento_esgotado():
+            errors.append("Tempo total esgotado.")
+            break
         try:
             frame = as_frame(
-                fetcher(
+                com_limite(
+                    fetcher,
                     state=UF,
                     year=year,
                     month=month,
@@ -97,9 +129,13 @@ def monthly_indicator(fetcher, group, city_columns, value_column=None):
 def annual_indicator(fetcher, group, city_columns):
     errors = []
     for year in years():
+        if orcamento_esgotado():
+            errors.append("Tempo total esgotado.")
+            break
         try:
             frame = as_frame(
-                fetcher(
+                com_limite(
+                    fetcher,
                     state=UF,
                     year=year,
                     group=group,
